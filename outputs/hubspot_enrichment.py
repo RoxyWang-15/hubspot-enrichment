@@ -54,14 +54,12 @@ HUBSPOT_PROPERTY_MAP = {
 
 # ---------- HubSpot Company Size 映射 ----------
 HEADCOUNT_MAP = [
-    (10,    "1-10 employees"),
-    (50,    "11-50 employees"),
-    (200,   "51-200 employees"),
-    (500,   "201-500 employees"),
-    (1000,  "501-1000 employees"),
-    (5000,  "1001-5000 employees"),
-    (10000, "5001-10000 employees"),
-    (float("inf"), "10001+ employees"),
+    (10,    "1-10"),
+    (200,   "51-200"),
+    (500,   "201-500"),
+    (5000,  "1,000-5,000"),
+    (10000, "5001-10000"),
+    (float("inf"), "10001+"),
 ]
 
 # ---------- Industry 备用校准字典（Gemini 输出 → HubSpot 标准值）----------
@@ -294,13 +292,17 @@ CUSTOM_GEMINI_PROMPT = """你是一个专业、严谨且富有亲和力的 AI �
    - 提供该域名或品牌在国内企查查/天眼查上可核实到的官方注册中文全称。
    - 若涉及上市，请附带证券代码；若为海外/跨国企业，请明确注明海外主体与国内主体的对应关系。
 
-2. HubSpot 标准行业分类：
+2. 统一社会信用代码（Credit Code）：
+   - 提供该公司的18位统一社会信用代码（格式如 91110000XXXXXXXXXX）。
+   - 如果无法确定或该公司为海外主体无信用代码，请返回空字符串 ""。
+
+3. HubSpot 标准行业分类：
    - Industry (HubSpot): 必须且只能从下面的【HubSpot Industry 允许选项列表】中选择最匹配的一至两项。
    - Industry Vertical (HubSpot): 必须且只能从下面的【HubSpot Industry Vertical 允许选项列表】中选择最匹配的一项。
 
-3. 补充信息（如适用或用户追问）：
+4. 补充信息（如适用或用户追问）：
    - 主营业务简要说明。
-   - Company Size（公司规模）：给出明确的人数区间（如 1–10 employees, 51–200 employees, 201–500 employees, 1,000–5,000 employees 等）。
+   - Company Size（公司规模）：给出明确的人数区间（如 1-10, 51-200, 201-500, 1,000-5,000, 5001-10000, 10001+）。
    - Country of Company（公司总部所在国家/地区）。
 
 ---
@@ -320,9 +322,10 @@ Aero / Automotive / Transport, Agriculture / Mining, Business Support, Consumer 
 {
   "english_name": "公司英文名称",
   "chinese_name": "公司中文全称（企查查可查到的工商注册全称）",
+  "credit_code": "18位统一社会信用代码，如 91110000XXXXXXXXXX；海外公司或无法确定时返回空字符串",
   "industry": "HubSpot Industry 选项中的精确值",
   "industry_vertical": "HubSpot Industry Vertical 选项中的精确值",
-  "company_size": "人数区间描述，如 51-200 employees",
+  "company_size": "人数区间描述，如 51-200",
   "headcount_estimate": 150,
   "country": "公司总部所在国家/地区（英文）",
   "city": "公司总部所在城市（英文）",
@@ -563,6 +566,11 @@ def hubspot_upsert_company(enriched_data: dict) -> dict:
     # ---------- 可能不存在的自定义字段（逐个尝试写入）----------
     optional_fields = {}
 
+    # Company Size（自定义下拉属性）
+    size_label = enriched_data.get("company_size", "")
+    if size_label:
+        optional_fields["company_size"] = size_label
+
     # Industry Vertical（非标准属性）
     vertical = enriched_data.get("vertical", "")
     if vertical:
@@ -682,6 +690,12 @@ def process_url(url: str, qcc_data: dict = None) -> dict:
     if qcc_data:
         chinese_name = qcc_data.get("company_full_name", chinese_name)
         credit_code = qcc_data.get("credit_code", "")
+
+    # QCC 未提供信用代码时，尝试从 Gemini 结果中获取
+    if not credit_code:
+        credit_code = gemini_result.get("credit_code", "")
+        if credit_code:
+            print(f"  [信息] 信用代码来自 Gemini 解析: {credit_code}")
 
     # Step 4: 拼接 Company Legal Name
     if credit_code:
