@@ -559,9 +559,8 @@ def hubspot_upsert_company(enriched_data: dict) -> dict:
         "description": enriched_data.get("business_description", ""),
     }
 
-    headcount = enriched_data.get("headcount_estimate", 0)
-    if headcount:
-        props["numberofemployees"] = str(headcount)
+    # 不再写入 numberofemployees（内置字段显示原始数字），改用自定义 company_size 下拉选项
+    # headcount_estimate 仅用于计算 company_size 选项
 
     # ---------- 可能不存在的自定义字段（逐个尝试写入）----------
     optional_fields = {}
