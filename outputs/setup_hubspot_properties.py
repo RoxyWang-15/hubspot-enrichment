@@ -280,7 +280,7 @@ if __name__ == "__main__":
     print("HubSpot 自定义属性设置")
     print("=" * 60)
 
-    # 1. Company Size
+    # 1. Company Size（自定义属性）
     upsert_property(
         prop_name="company_size",
         label="Company Size",
@@ -288,15 +288,10 @@ if __name__ == "__main__":
         options=COMPANY_SIZE_OPTIONS,
     )
 
-    # 2. Industry
-    upsert_property(
-        prop_name="industry",
-        label="Industry",
-        description="公司所属行业（单选）",
-        options=INDUSTRY_OPTIONS,
-    )
+    # 2. Industry（HubSpot 内置属性，选项只读，跳过）
+    print("\n属性 'industry' 是 HubSpot 内置属性，选项为系统管理，跳过更新。")
 
-    # 3. Industry Vertical
+    # 3. Industry Vertical（自定义属性）
     upsert_property(
         prop_name="industry_vertical",
         label="Industry Vertical",
